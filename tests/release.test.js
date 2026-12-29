@@ -40,3 +40,7 @@ test('SVG-ikonet viser kamera og sol', () => {
   assert.match(svg, /id="kamera"/);
   assert.match(svg, /id="sol"/);
 });
+
+test('info-vinduet i index.html har oppføring for gjeldende versjon', () => {
+  assert.match(read('index.html'), new RegExp(`<b>v${VERSION.replace(/\./g, '\\.')}</b>`));
+});

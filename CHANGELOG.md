@@ -2,6 +2,20 @@
 
 Formatet følger [Keep a Changelog](https://keepachangelog.com/no/1.1.0/), og versjoneringen følger [semantisk versjonering](https://semver.org/lang/no/).
 
+## [0.4.0] – 2026-12-29
+
+Funksjoner fra Himmelur.
+
+### Lagt til
+- **Gyllen time og tussmørke.** Tabellen «Lys» i arket viser gyllen time (sola 4° under til 6° over horisonten) og borgerlig, nautisk og astronomisk tussmørke, morgen og kveld. Gyllen time er markert i oransje langs solbanen i kartet og i kameraet. Kameraet viser også når borgerlig tussmørke begynner og slutter.
+- **Stedssøk.** Forstørrelsesglasset i kartet søker i en innebygd byliste (virker uten nett) og i Kartverkets stedsnavn.
+- **Skins.** Mørk (som før), Lys, Himmel og Solnedgang, valgt med paletten ved siden av (i). Valget huskes. Kart og kamera har faste farger og er like lesbare i alle skins.
+- **Neste solverv eller jevndøgn** med dato, klokkeslett og antall dager, og en knapp som hopper dit.
+- **Daglengde gjennom året** som kurve i arket. Trykk i kurven for å hoppe til en dato.
+
+### Endret
+- Et punkt du har valgt selv, i kartet eller med søk, blir stående når appen startes på nytt. Før overstyrte GPS det hver gang. Trykk på siktet for å hente posisjonen din.
+
 ## [0.3.0] – 2026-11-04
 
 ### Lagt til

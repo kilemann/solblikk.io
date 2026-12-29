@@ -33,7 +33,12 @@ function core(date) {
   const eot = 4 * R2D * (y * Math.sin(2 * L0r) - 2 * e * Math.sin(Mr)
     + 4 * e * y * Math.sin(Mr) * Math.cos(2 * L0r)
     - 0.5 * y * y * Math.sin(4 * L0r) - 1.25 * e * e * Math.sin(2 * Mr));
-  return { dec, ra, eot };
+  return { dec, ra, eot, lambda: ((lambda % 360) + 360) % 360 };
+}
+
+/** Solas tilsynelatende ekliptiske lengde i grader (0 = marsjevndøgn, 90 = juni-solverv). */
+export function sunLongitude(date) {
+  return core(date).lambda;
 }
 
 /** Tidslikningen i minutter (sann soltid − middelsoltid). */

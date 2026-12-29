@@ -10,6 +10,10 @@
   --winter: #7FB7FF;
   --terrain: #6FCF97;
   --danger: #FF6B6B;
+  --on-sun: #101A2E;               /* tekst oppå gul/oransje flate */
+  --scrim: rgba(16, 26, 46, .92);  /* halvt gjennomsiktig toppfelt og tips */
+  /* Kartlag og kamera ligger over kart og bilde, så de følger ikke skinet */
+  --ov-ink: #101A2E; --ov-paper: #E9EEF7; --ov-sun: #FFC233; --ov-terrain: #6FCF97;
   --radius-s: 8px;
   --radius-l: 18px;
   --tabs-h: 60px;
@@ -38,7 +42,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
   position: fixed; inset: 0 0 auto 0; height: var(--top-h); z-index: 1000;
   display: flex; flex-direction: column; justify-content: center; gap: 2px;
   padding: env(safe-area-inset-top, 0px) 12px 4px;
-  background: rgba(16, 26, 46, .92); backdrop-filter: blur(8px);
+  background: var(--scrim); backdrop-filter: blur(8px);
   border-bottom: 1px solid var(--line);
 }
 .toprow { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 48px; }
@@ -83,52 +87,53 @@ button { font: inherit; color: inherit; cursor: pointer; }
   width: 48px; height: 48px; border-radius: 50%; border: 1px solid var(--line);
   background: var(--panel); display: grid; place-items: center; box-shadow: 0 4px 14px rgba(0,0,0,.35);
 }
-.fab.on { background: var(--sun); color: var(--night); border-color: var(--sun); }
+.fab.on { background: var(--sun); color: var(--on-sun); border-color: var(--sun); }
 .map-hint {
   position: absolute; left: 12px; top: 12px; z-index: 500; margin: 0; max-width: calc(100% - 84px);
-  background: rgba(16, 26, 46, .88); border: 1px solid var(--line); border-radius: var(--radius-s);
+  background: var(--scrim); border: 1px solid var(--line); border-radius: var(--radius-s);
   padding: 6px 10px; font-size: 14px; color: var(--muted);
 }
-.map-hint.active { color: var(--night); background: var(--sun); border-color: var(--sun); }
-.pos-marker { width: 18px; height: 18px; border-radius: 50%; background: var(--text); border: 3px solid var(--night); box-shadow: 0 0 0 2px var(--text); }
-.lm-marker { width: 16px; height: 16px; transform: rotate(45deg); background: var(--terrain); border: 2px solid var(--night); }
+.map-hint.active { color: var(--on-sun); background: var(--sun); border-color: var(--sun); }
+.pos-marker { width: 18px; height: 18px; border-radius: 50%; background: var(--ov-paper); border: 3px solid var(--ov-ink); box-shadow: 0 0 0 2px var(--ov-paper); }
+.lm-marker { width: 16px; height: 16px; transform: rotate(45deg); background: var(--ov-terrain); border: 2px solid var(--ov-ink); }
+#compassNeedle path:last-child { fill: var(--text); }
 .compass svg { width: 28px; height: 28px; transition: transform .15s linear; }
 .dir-label {
   font-family: 'Barlow Semi Condensed', sans-serif; font-weight: 600; font-size: 17px; line-height: 1;
-  color: var(--night); background: var(--text); border-radius: 5px; padding: 4px 7px;
+  color: var(--ov-ink); background: var(--ov-paper); border-radius: 5px; padding: 4px 7px;
   white-space: nowrap; transform: translate(-50%, -50%); display: inline-block; box-shadow: 0 1px 3px rgba(0,0,0,.35);
 }
 .event-label {
   font-family: 'Barlow Semi Condensed', sans-serif; font-weight: 600; font-size: 15px; line-height: 1;
-  color: var(--night); background: var(--sun); border-radius: 5px; padding: 4px 6px;
+  color: var(--ov-ink); background: var(--ov-sun); border-radius: 5px; padding: 4px 6px;
   white-space: nowrap; transform: translate(-50%, -50%); display: inline-block; box-shadow: 0 1px 3px rgba(0,0,0,.35);
 }
 .sun-icon { transform: translate(-50%, -50%); display: block; width: 40px; height: 40px; }
 .sun-icon svg { width: 40px; height: 40px; }
 .hour-label {
   font-family: 'Barlow Semi Condensed', sans-serif; font-weight: 600; font-size: 12px;
-  color: var(--night); background: var(--sun); border-radius: 4px; padding: 0 3px;
+  color: var(--ov-ink); background: var(--ov-sun); border-radius: 4px; padding: 0 3px;
   white-space: nowrap; transform: translate(-50%, -50%); display: inline-block;
 }
 
 /* Kamera */
-#cameraView { background: radial-gradient(120% 80% at 50% 0%, #2b3f68 0%, var(--night) 70%); overflow: hidden; }
+#cameraView { background: radial-gradient(120% 80% at 50% 0%, #2b3f68 0%, #101A2E 70%); overflow: hidden; }
 #video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 #overlay { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
 .hud { position: absolute; top: 10px; left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; }
 .hud-read {
   background: rgba(16, 26, 46, .78); border-radius: 999px; padding: 4px 14px;
   font-family: 'Barlow Semi Condensed', sans-serif; font-weight: 600; font-variant-numeric: tabular-nums;
-  white-space: pre;
+  white-space: pre; color: var(--ov-paper);
 }
-.hud-warn { background: var(--sun); color: var(--night); border-radius: var(--radius-s); padding: 4px 12px; font-size: 14px; font-weight: 600; max-width: 92%; text-align: center; }
+.hud-warn { background: var(--ov-sun); color: var(--ov-ink); border-radius: var(--radius-s); padding: 4px 12px; font-size: 14px; font-weight: 600; max-width: 92%; text-align: center; }
 .calib-btn {
   position: absolute; right: 12px; bottom: 12px; border: 1px solid var(--line); border-radius: 999px;
-  background: rgba(27, 42, 71, .9); padding: 10px 16px; font-weight: 600;
+  background: rgba(27, 42, 71, .9); padding: 10px 16px; font-weight: 600; color: var(--ov-paper);
 }
 .cam-msg {
   position: absolute; left: 16px; right: 16px; bottom: 64px; background: rgba(16, 26, 46, .9);
-  border: 1px solid var(--line); border-radius: var(--radius-s); padding: 10px 12px; font-size: 14px;
+  border: 1px solid var(--line); border-radius: var(--radius-s); padding: 10px 12px; font-size: 14px; color: var(--ov-paper);
 }
 
 /* Ark med soldata */
@@ -191,7 +196,7 @@ dialog::backdrop { background: rgba(5, 10, 20, .6); }
 .dlg-text { margin: 0 0 6px; color: var(--muted); font-size: 15px; }
 .dlg-btn { border: 1px solid var(--line); background: var(--panel-2); border-radius: var(--radius-s); padding: 12px; font-weight: 600; text-align: left; }
 .dlg-btn:disabled { opacity: .45; cursor: not-allowed; }
-.dlg-btn.primary { background: var(--sun); color: var(--night); border-color: var(--sun); text-align: center; min-width: 110px; }
+.dlg-btn.primary { background: var(--sun); color: var(--on-sun); border-color: var(--sun); text-align: center; min-width: 110px; }
 .dlg-note { margin: -2px 0 6px; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .dlg-slider { display: flex; flex-direction: column; gap: 2px; margin-top: 6px; font-size: 15px; }
 .dlg-slider span { display: flex; justify-content: space-between; }
@@ -232,3 +237,71 @@ dialog::backdrop { background: rgba(5, 10, 20, .6); }
 @media (max-width:400px){.toprow .brand svg{display:none} .toprow .icon-btn{width:32px}}
 .toprow .ai-row{gap:8px}
 .toprow .ai-btn{width:28px;height:28px;font-size:14px}
+
+/* ---- Skins (v0.4.0). Uten valg brukes Mørk, som før. ---- */
+:root[data-skin="light"] {
+  --night: #ECEFF4; --panel: #F9FAFC; --panel-2: #E3E8F1; --line: #C5CDDB;
+  --text: #1A2132; --muted: #5B6476; --sun: #A65A10; --on-sun: #FFFFFF;
+  --summer: #B8461C; --winter: #1F6FB0; --terrain: #1E7D4B; --danger: #C0392B;
+  --scrim: rgba(249, 250, 252, .94); color-scheme: light;
+}
+:root[data-skin="himmel"] {
+  --night: #CBE6FA; --panel: #F8FCFF; --panel-2: #DCEBF8; --line: #A9CBE2;
+  --text: #0F2A44; --muted: #2E4F69; --sun: #9E4A00; --on-sun: #FFFFFF;
+  --summer: #B03A12; --winter: #0B6DB5; --terrain: #1B7A47; --danger: #B3261E;
+  --scrim: rgba(248, 252, 255, .94); color-scheme: light;
+}
+:root[data-skin="solnedgang"] {
+  --night: #2A1245; --panel: #3A1D5C; --panel-2: #4A2870; --line: #6A4590;
+  --text: #FDEFE6; --muted: #D9C3D3; --sun: #FFB04D; --on-sun: #2A1245;
+  --summer: #FF9B73; --winter: #4FD3E8; --terrain: #7BE0A4; --danger: #FF8A80;
+  --scrim: rgba(42, 18, 69, .93); color-scheme: dark;
+}
+
+/* ---- Skinvelger ved siden av (i) ---- */
+.skin-wrap { position: relative; flex: none; }
+.skin-btn { all: unset; box-sizing: border-box; cursor: pointer; width: 28px; height: 28px; border-radius: 50%; border: 1.5px solid var(--line); display: grid; place-items: center; color: var(--muted); background: var(--panel); }
+.skin-btn svg { width: 16px; height: 16px; }
+.skin-btn:hover, .skin-btn[aria-expanded="true"] { border-color: var(--sun); color: var(--sun); }
+.skin-btn:focus-visible { outline: 2px solid var(--sun); outline-offset: 2px; }
+.skin-menu { position: absolute; left: 0; top: 36px; z-index: 2000; min-width: 150px; padding: 4px; margin: 0; list-style: none; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-s); box-shadow: 0 10px 30px rgba(0,0,0,.3); }
+.skin-menu[hidden] { display: none; }
+.skin-menu button { all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 8px; padding: 9px 10px; border-radius: 6px; cursor: pointer; font-size: 15px; color: var(--text); }
+.skin-menu button:hover, .skin-menu button:focus-visible { background: var(--panel-2); }
+.skin-menu button[aria-checked="true"] { font-weight: 700; }
+.skin-menu button[aria-checked="true"]::after { content: '✓'; margin-left: auto; color: var(--sun); }
+.skin-dot { width: 14px; height: 14px; border-radius: 50%; border: 1px solid var(--line); flex: none; }
+
+/* ---- Stedssøk ---- */
+.place-panel { position: absolute; left: 12px; right: 72px; top: 12px; z-index: 600; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-s); box-shadow: 0 8px 24px rgba(0,0,0,.35); display: flex; flex-direction: column; max-height: calc(100% - 24px); }
+.place-panel[hidden] { display: none; }
+.place-panel input { all: unset; box-sizing: border-box; padding: 11px 12px; font-size: 16px; color: var(--text); border-bottom: 1px solid var(--line); }
+.place-panel input::placeholder { color: var(--muted); }
+.place-list { list-style: none; margin: 0; padding: 0; overflow-y: auto; }
+.place-list li button { all: unset; box-sizing: border-box; width: 100%; padding: 9px 12px; cursor: pointer; display: flex; flex-direction: column; color: var(--text); }
+.place-list li button:hover, .place-list li button:focus-visible { background: var(--panel-2); }
+.place-list .pl-name { font-weight: 600; font-size: 15px; }
+.place-list .pl-sub { font-size: 12.5px; color: var(--muted); }
+.place-note { margin: 0; padding: 8px 12px; font-size: 13px; color: var(--muted); }
+
+/* ---- Lys: gyllen time og tussmørke ---- */
+.times.lys { margin-top: 10px; }
+.times.lys td { font-size: 17px; }
+.times.lys tbody th { font-size: 14px; }
+.lg-golden::before { border-color: #FF7A1A; border-top-width: 6px; }
+.lg-twi::before { border-color: #8E7CC3; border-top-style: dotted; }
+
+/* ---- Solverv/jevndøgn og daglengde ---- */
+.next-season { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 10px 0 4px; font-size: 14px; color: var(--muted); }
+.next-season b { color: var(--text); font-weight: 600; }
+.next-season .chip { flex: none; padding: 4px 10px; font-size: 13px; }
+.daylen { margin: 8px 0 2px; }
+.daylen h3 { margin: 0 0 2px; font-size: 13px; font-weight: 500; color: var(--muted); }
+.daylen svg { width: 100%; height: auto; display: block; cursor: pointer; stroke: none; }
+.daylen svg .dl-grid { stroke: var(--line); stroke-width: 1; }
+.daylen svg .dl-line { fill: none; stroke: var(--sun); stroke-width: 2; }
+.daylen svg .dl-sel { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3 3; }
+.daylen svg .dl-dot { fill: var(--sun); stroke: var(--panel); stroke-width: 2; }
+.daylen svg .dl-axis { fill: var(--muted); font: 10px 'Barlow Semi Condensed', sans-serif; stroke: none; }
+.daylen .dl-sub { margin: 0; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.times.lys thead th:first-child { text-align: left; }

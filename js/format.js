@@ -59,3 +59,18 @@ export function sunNowText(s, visible) {
 export function timeOnDate(day, minutes) {
   return new Date(day.getFullYear(), day.getMonth(), day.getDate(), Math.floor(minutes / 60), minutes % 60);
 }
+
+// ---------- v0.4.0 ----------
+/** «05:12–06:03», eller «–» når en av endene mangler (midnattssol, mørketid). */
+export const fmtRange = (a, b) => (a && b ? `${fmtTime(a)}–${fmtTime(b)}` : '–');
+
+/** «21. des kl. 09:50». */
+export const fmtWhen = (d) => `${fmtDateShort(d)} kl. ${fmtTime(d)}`;
+
+/** «om 17 dager», «om 1 dag» eller «samme dag» – hele dager fra valgt dato (lokal midnatt) til hendelsen. */
+export function inDays(from, to) {
+  const a = Date.UTC(from.getFullYear(), from.getMonth(), from.getDate());
+  const b = Date.UTC(to.getFullYear(), to.getMonth(), to.getDate());
+  const n = Math.round((b - a) / 86400000);
+  return n === 0 ? 'samme dag' : n === 1 ? 'om 1 dag' : `om ${n} dager`;
+}

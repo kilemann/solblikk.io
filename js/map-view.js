@@ -4,7 +4,7 @@ import { eventLabel } from './format.js';
 import { createRotationGate } from './rotation.js';
 
 const TOPO_URL = 'https://cache.kartverket.no/v1/wmts/1.0.0/topo/default/webmercator/{z}/{y}/{x}.png';
-const COLORS = { sun: '#FFC233', summer: '#FF8A5B', winter: '#7FB7FF', terrain: '#6FCF97', text: '#E9EEF7', grey: '#9AA8C2' };
+const COLORS = { sun: '#FFC233', golden: '#FF7A1A', summer: '#FF8A5B', winter: '#7FB7FF', terrain: '#6FCF97', text: '#E9EEF7', grey: '#9AA8C2' };
 
 const sunSvg = (fill) => {
   const rays = Array.from({ length: 8 }, (_, i) => {
@@ -127,6 +127,13 @@ export function createMapView(el, { onLongPress, onTap, compassBtn, compassNeedl
       L.polyline(seg, { color: COLORS.sun, weight: 4, interactive: false }).addTo(layer);
     }
 
+    // Gyllen time (sola mellom 4° under og 6° over horisonten): oransje over solbanen
+    for (const run of d.golden ?? []) {
+      for (const seg of pathSegments(run, lat, lon, R)) {
+        L.polyline(seg, { color: COLORS.golden, weight: 6, opacity: 0.95, lineCap: 'round', interactive: false }).addTo(layer);
+      }
+    }
+
     // Opp-/nedgang: stråle og etikett med minutter
     const ev = d.events;
     for (const [e, prefix] of [[ev.sunrise ?? ev.flatSunrise, 'Opp'], [ev.sunset ?? ev.flatSunset, 'Ned']]) {
@@ -176,7 +183,7 @@ export function createMapView(el, { onLongPress, onTap, compassBtn, compassNeedl
   }
 
   // Er alt unntatt klokkeslettet likt som sist, tegnes bare sola på nytt.
-  const sameDay = (a, b) => a && b && a.pos === b.pos && a.path === b.path && a.events === b.events
+  const sameDay = (a, b) => a && b && a.pos === b.pos && a.path === b.path && a.events === b.events && a.golden === b.golden
     && a.winterPath === b.winterPath && a.landmark === b.landmark && a.horizon === b.horizon;
 
   return {

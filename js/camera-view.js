@@ -4,9 +4,10 @@ import {
   effectiveHfov, calibrationOffset, normAz,
 } from './projection.js';
 import { horizonAt } from './horizon.js';
+import { solarPosition } from './sun.js';
 import { compassName, fmtTime, fmtDeg } from './format.js';
 
-const C = { sun: '#FFC233', summer: '#FF8A5B', winter: '#7FB7FF', terrain: '#6FCF97', text: '#E9EEF7', night: '#101A2E' };
+const C = { sun: '#FFC233', golden: '#FF7A1A', summer: '#FF8A5B', winter: '#7FB7FF', terrain: '#6FCF97', text: '#E9EEF7', night: '#101A2E' };
 const LABELS = { 0: 'N', 45: 'NØ', 90: 'Ø', 135: 'SØ', 180: 'S', 225: 'SV', 270: 'V', 315: 'NV' };
 
 export function createCameraView({ video, canvas, hudRead, hudWarn, camMsg, getData, getSettings }) {
@@ -197,6 +198,28 @@ export function createCameraView({ video, canvas, hudRead, hudWarn, camMsg, getD
     const main = pathPts(d.path);
     polyline(main, { ctx: { strokeStyle: 'rgba(255,194,51,.35)', lineWidth: 9, lineCap: 'round' } });
     polyline(main, { ctx: { strokeStyle: C.sun, lineWidth: 3, lineCap: 'round' } });
+
+    // Gyllen time (sola mellom 4° under og 6° over horisonten)
+    for (const run of d.golden ?? []) {
+      polyline(run.map((p) => P(p.azimuth, p.apparentAltitude)), { ctx: { strokeStyle: C.golden, lineWidth: 5, lineCap: 'round' } });
+    }
+
+    // Borgerlig tussmørke: sola i −6° ved morgen og kveld
+    if (d.light) {
+      ctx.font = '600 13px "Barlow Semi Condensed", sans-serif';
+      ctx.textAlign = 'center';
+      for (const [t, txt] of [[d.light.civil.dawn, 'Borgerlig'], [d.light.civil.dusk, 'Borgerlig']]) {
+        if (!t) continue;
+        const sp6 = solarPosition(t, d.pos.lat, d.pos.lon);
+        const q = P(sp6.azimuth, sp6.apparentAltitude);
+        if (!q || q.x < -40 || q.x > w + 40 || q.y < -20 || q.y > h + 20) continue;
+        ctx.beginPath(); ctx.arc(q.x, q.y, 5, 0, Math.PI * 2);
+        ctx.fillStyle = '#8E7CC3'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = C.text; ctx.stroke();
+        const label = `${txt} ${fmtTime(t)}`;
+        ctx.fillStyle = C.text; ctx.strokeStyle = 'rgba(16,26,46,.9)'; ctx.lineWidth = 4;
+        ctx.strokeText(label, q.x, q.y - 12); ctx.fillText(label, q.x, q.y - 12);
+      }
+    }
 
     // Timeperler
     ctx.font = '600 12px "Barlow Semi Condensed", sans-serif';

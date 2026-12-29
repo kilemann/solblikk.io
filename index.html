@@ -14,11 +14,27 @@
   <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Semi+Condensed:wght@500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
   <link rel="stylesheet" href="css/app.css">
+  <script>
+  /* Velger skin før første tegning, så siden ikke blinker. Samme valg gjøres i js/skins.js. */
+  try {
+    var k = JSON.parse(localStorage.getItem("skin")), t = { dark: "#101A2E", light: "#ECEFF4", himmel: "#CBE6FA", solnedgang: "#2A1245" };
+    if (!t[k]) k = "dark";
+    document.documentElement.setAttribute("data-skin", k);
+    document.querySelector('meta[name="theme-color"]').setAttribute("content", t[k]);
+  } catch (e) { document.documentElement.setAttribute("data-skin", "dark"); }
+  </script>
 </head>
 <body>
   <header class="topbar">
     <div class="toprow">
-      <div class="ai-row"><h1 class="brand"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg><span class="brand-txt">Solblikk<span class="ai-ver" id="versionTop"></span></span></h1><button type="button" class="ai-btn" id="aiBtn" aria-label="Om appen og hjelp" title="Om appen og hjelp" aria-haspopup="dialog">i</button></div>
+      <div class="ai-row"><h1 class="brand"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg><span class="brand-txt">Solblikk<span class="ai-ver" id="versionTop"></span></span></h1><button type="button" class="ai-btn" id="aiBtn" aria-label="Om appen og hjelp" title="Om appen og hjelp" aria-haspopup="dialog">i</button>
+        <div class="skin-wrap">
+          <button type="button" class="skin-btn" id="skinBtn" aria-label="Velg skin" title="Velg skin" aria-haspopup="menu" aria-expanded="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18c1.4 0 2-.9 2-1.8 0-1.2-1-1.6-1-2.7 0-1 .8-1.5 1.8-1.5H17a4 4 0 0 0 4-4C21 6.7 17 3 12 3z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10" cy="7.5" r="1"/><circle cx="14.5" cy="7.5" r="1"/></svg>
+          </button>
+          <ul class="skin-menu" id="skinMenu" role="menu" aria-label="Skin" hidden></ul>
+        </div>
+      </div>
       <div class="datebar">
         <button class="icon-btn" id="prevDay" aria-label="Forrige dag">‹</button>
         <label class="date-field">
@@ -42,12 +58,20 @@
         <button class="fab compass" id="compassBtn" aria-label="Pek kartet mot nord" title="Pek kartet mot nord">
           <svg viewBox="0 0 28 28" id="compassNeedle"><path d="M14 3l4.5 11h-9z" fill="#FF6B6B" stroke="none"/><path d="M14 25l-4.5-11h9z" fill="#E9EEF7" stroke="none"/></svg>
         </button>
+        <button class="fab" id="placeBtn" aria-label="Søk etter sted" title="Søk etter sted">
+          <svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg>
+        </button>
         <button class="fab" id="locateBtn" aria-label="Bruk min posisjon" title="Bruk min posisjon">
           <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.5"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/><circle cx="12" cy="12" r="7.5" fill="none"/></svg>
         </button>
         <button class="fab" id="landmarkBtn" aria-label="Velg kalibreringspunkt" title="Velg kalibreringspunkt">
           <svg viewBox="0 0 24 24"><path d="M12 22s7-6.5 7-12a7 7 0 1 0-14 0c0 5.5 7 12 7 12z"/><path d="M12 7v6M9 10h6"/></svg>
         </button>
+      </div>
+      <div class="place-panel" id="placePanel" hidden>
+        <input type="search" id="placeInput" placeholder="Søk etter sted, f.eks. Tromsø" autocomplete="off" autocapitalize="words" aria-label="Søk etter sted">
+        <ul class="place-list" id="placeList"></ul>
+        <p class="place-note" id="placeNote" hidden></p>
       </div>
       <p class="map-hint" id="mapHint">Hold inne for å flytte punktet.</p>
     </section>
@@ -80,11 +104,26 @@
           <tr><th>Retning</th><td id="tRiseAz">–</td><td id="tSetAz">–</td></tr>
         </tbody>
       </table>
+      <table class="times lys" id="lightTable">
+        <thead><tr><th>Lys</th><th>Morgen</th><th>Kveld</th></tr></thead>
+        <tbody>
+          <tr><th>Gyllen time</th><td id="lGoldenAm">–</td><td id="lGoldenPm">–</td></tr>
+          <tr><th>Borgerlig</th><td id="lCivilAm">–</td><td id="lCivilPm">–</td></tr>
+          <tr><th>Nautisk</th><td id="lNautAm">–</td><td id="lNautPm">–</td></tr>
+          <tr><th>Astronomisk</th><td id="lAstroAm">–</td><td id="lAstroPm">–</td></tr>
+        </tbody>
+      </table>
       <dl class="facts">
         <div><dt>Direkte sol</dt><dd id="fSunHours">–</dd></div>
         <div><dt>Høyest kl.</dt><dd id="fNoon">–</dd></div>
         <div><dt>Maks høyde</dt><dd id="fMaxAlt">–</dd></div>
       </dl>
+      <div class="next-season"><span id="nextSeason">–</span><button type="button" class="chip" id="seasonGo">Gå dit</button></div>
+      <div class="daylen">
+        <h3>Daglengde gjennom året (flat horisont)</h3>
+        <div id="dayLenChart"></div>
+        <p class="dl-sub" id="dayLenSub">–</p>
+      </div>
       <p class="status" id="posStatus">–</p>
       <p class="status" id="hzStatus">–</p>
       <p class="legend">
@@ -92,6 +131,7 @@
         <span class="lg lg-summer">21. juni</span>
         <span class="lg lg-winter">21. des.</span>
         <span class="lg lg-terrain">Terreng</span>
+        <span class="lg lg-golden">Gyllen time</span>
       </p>
       <p class="version">Solblikk <span id="version"></span> · Kart og høydedata © <a href="https://www.kartverket.no/" target="_blank" rel="noopener">Kartverket</a></p>
     </div>
@@ -114,19 +154,24 @@
     <ul>
       <li><b>Dato:</b> dra dagsglideren øverst, bruk pilene ‹ › for én dag om gangen, trykk på datoen for kalender, eller <b>I dag</b>.</li>
       <li><b>Klokkeslett:</b> dra tidsglideren i arket nederst. Sola flytter seg langs banen.</li>
-      <li>Dra arket opp for oppgang, nedgang, timer med direkte sol og høyeste punkt.</li>
+      <li>Dra arket opp for oppgang, nedgang, timer med direkte sol og høyeste punkt, gyllen time og tussmørke, neste solverv eller jevndøgn og daglengden gjennom året. Trykk i daglengdekurven for å hoppe til en dato.</li>
+      <li><b>Sted:</b> søk med forstørrelsesglasset i kartet (byer og stedsnavn i Norge), trykk på siktet for din posisjon, eller hold inne i kartet. Et sted du har valgt selv blir stående til du trykker på siktet.</li>
+      <li><b>Skin:</b> paletten ved siden av (i) bytter mellom Mørk, Lys, Himmel og Solnedgang. Valget huskes.</li>
     </ul>
     <h3>Kart</h3>
     <p>Viser solbanen for valgt dato rundt punktet, med timeperler og retning mot soloppgang og solnedgang. Hold inne i kartet for å flytte punktet, eller trykk på siktet for å bruke din posisjon. Vri kartet med to fingre, og trykk på kompasset for å rette det mot nord.</p>
     <h3>Kamera</h3>
     <p>Legger solbanene, timeperlene, terrenglinjen og kompassmerker over kamerabildet mens du snur deg. Telefonens kompass viser magnetisk nord og kan ha sensorfeil, så trykk <b>Kalibrer kompass</b> og sikt på sola eller et kalibreringspunkt du har valgt i kartet. Juster synsfeltet til timeperlene følger landskapet.</p>
     <p><b>Ikke se direkte på sola.</b> Sikt via skjermen.</p>
+    <h3>Gyllen time og tussmørke</h3>
+    <p>Borgerlig tussmørke varer til sola er 6° under horisonten, nautisk til 12° og astronomisk til 18°. Gyllen time har ingen offisiell definisjon. Her er det når sola står mellom 4° under og 6° over horisonten. Terrenget regnes ikke med her, bare høyden på sola.</p>
     <h3>Terreng og tider</h3>
-    <p>Horisonten regnes ut fra Kartverkets høydedata ut til 30 km, med jordkrumning og lysbrytning. Oppgang og nedgang vises både over terrenget og over flat horisont. Solberegningen følger NOAA og Jean Meeus, <i>Astronomical Algorithms</i>.</p>
+    <p>Horisonten regnes ut fra Kartverkets høydedata ut til 30 km, med jordkrumning og lysbrytning. Bare terrenget teller. Hus, trær og skog er ikke med. Alle klokkeslett vises i telefonens tid. Oppgang og nedgang vises både over terrenget og over flat horisont. Solberegningen følger NOAA og Jean Meeus, <i>Astronomical Algorithms</i>.</p>
     <h3>Krav og data</h3>
     <p>Laget for Chrome på Android. Kart og høydedata © Kartverket (CC BY 4.0). Kartflisene lagres på telefonen, så kartet du har sett, virker også uten nett.</p>
     <h3>Versjoner</h3>
     <div class="ai-vlog">
+        <b>v0.4.0</b><span>Gyllen time og tussmørke, stedssøk, skins, neste solverv/jevndøgn og daglengdekurve.</span>
         <b>v0.3.0</b><span>Navn, versjon og info-knapp øverst til venstre, som i de andre appene.</span>
         <b>v0.2.3</b><span>Rettelser: kartfliser lagres for bruk uten nett, kameraet slås av ved bytte til kart, tidsglideren riktig ved bytte til og fra sommertid.</span>
         <b>v0.2.2</b><span>Kartet kan zoomes inn til 5 m.</span>

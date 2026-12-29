@@ -1,10 +1,15 @@
 // Solblikk – app
 import { VERSION } from './version.js';
 import { dayPath, sunEvents, solarPosition } from './sun.js';
+import { twilight, pathRuns } from './twilight.js';
+import { nextSeason, dayLengthCurve, dayLengthSvg, dayFromCurveX } from './season.js';
+import { CITIES, searchCities, searchStedsnavn, mergePlaces } from './places.js';
+import { SKINS, applySkin, skinOrDefault, SKIN_KEY } from './skins.js';
 import { fetchHorizon, horizonAt, horizonCacheKey, bearingBetween, distanceBetween } from './horizon.js';
 import {
   fmtTime, fmtDuration, compassName, fmtDateShort, toDateInput, fromDateInput, fmtDeg,
   dayOfYear, dateFromDayOfYear, daysInYear, monthLengths, sunNowText, timeOnDate,
+  fmtRange, fmtWhen, inDays,
 } from './format.js';
 import { createMapView } from './map-view.js';
 import { createCameraView } from './camera-view.js';
@@ -43,15 +48,18 @@ function solstices(y, lat, lon) {
 
 // Dagens bane og opp/ned regnes bare ut på nytt når dato, sted eller terreng endres –
 // ikke når bare klokkeslettet flyttes. Da tegner kartet bare sola på nytt.
-let dayCache = { date: 0, pos: null, horizon: undefined, path: null, events: null };
+let dayCache = { date: 0, pos: null, horizon: undefined, path: null, events: null, light: null, golden: null };
 function dayData(lat, lon) {
   const c = dayCache;
   if (c.date !== state.date.getTime() || c.pos !== state.pos || c.horizon !== state.horizon) {
     const hz = state.horizon ? (az) => horizonAt(state.horizon, az) : undefined;
+    const path = dayPath(state.date, lat, lon, 5);
     dayCache = {
       date: state.date.getTime(), pos: state.pos, horizon: state.horizon,
-      path: dayPath(state.date, lat, lon, 5),
+      path,
       events: sunEvents(state.date, lat, lon, { horizon: hz }),
+      light: twilight(state.date, lat, lon),
+      golden: pathRuns(path, -4, 6),
     };
   }
   return dayCache;
@@ -70,6 +78,8 @@ function compute() {
     summerPath: solstices(y, lat, lon).summer,
     winterPath: solstices(y, lat, lon).winter,
     events: dd.events,
+    light: dd.light,
+    golden: dd.golden,
     sunAt: { ...sp, time: t, visible: sp.apparentAltitude + 0.27 > horizonAt(state.horizon, sp.azimuth) },
     landmark: state.landmark,
     landmarkBearing: state.landmark ? bearingBetween(lat, lon, state.landmark.lat, state.landmark.lon) : null,
@@ -105,12 +115,53 @@ function renderSheet() {
   $('fNoon').textContent = fmtTime(ev.noon.time);
   $('fMaxAlt').textContent = fmtDeg(ev.maxAltitude, 1);
 
-  const src = { gps: 'GPS-posisjon', kart: 'Valgt i kartet', standard: 'Kristiansand (standard)' }[state.pos.source] ?? '';
+  const src = { gps: 'GPS-posisjon', kart: 'Valgt i kartet', standard: 'Kristiansand (standard)', sted: `Sted «${state.pos.name ?? 'valgt'}»` }[state.pos.source] ?? '';
   $('posStatus').textContent = `${src}: ${state.pos.lat.toFixed(5)}, ${state.pos.lon.toFixed(5)}`
     + (state.horizon?.observerElevation != null ? `, ${Math.round(state.horizon.observerElevation)} moh.` : '');
   const hz = $('hzStatus');
   hz.textContent = state.hzStatus.text;
   hz.classList.toggle('warn', state.hzStatus.kind === 'error');
+
+  renderLight(d.light);
+  renderSeason();
+  renderDayLen();
+}
+
+// ---------- Gyllen time og tussmørke ----------
+function renderLight(l) {
+  $('lGoldenAm').textContent = fmtRange(l.golden.morning.start, l.golden.morning.end);
+  $('lGoldenPm').textContent = fmtRange(l.golden.evening.start, l.golden.evening.end);
+  for (const [id, k] of [['Civil', 'civil'], ['Naut', 'nautical'], ['Astro', 'astro']]) {
+    $(`l${id}Am`).textContent = l[k].dawn ? fmtTime(l[k].dawn) : '–';
+    $(`l${id}Pm`).textContent = l[k].dusk ? fmtTime(l[k].dusk) : '–';
+  }
+}
+
+// ---------- Neste solverv/jevndøgn ----------
+let season = null;
+function renderSeason() {
+  season = nextSeason(state.date, state.pos.lat);
+  $('nextSeason').innerHTML = season
+    ? `Neste: <b>${season.name}</b> ${fmtWhen(season.time)} (${inDays(state.date, season.time)})`
+    : '–';
+  $('seasonGo').hidden = !season;
+}
+
+// ---------- Daglengde gjennom året ----------
+let dayLen = { key: '', curve: null, shown: '' };
+function renderDayLen() {
+  const y = state.date.getFullYear();
+  const { lat, lon } = state.pos;
+  const key = `${y}:${lat.toFixed(2)},${lon.toFixed(2)}`;
+  if (dayLen.key !== key) dayLen = { key, curve: dayLengthCurve(y, lat, lon), shown: '' };
+  const sel = dayOfYear(state.date);
+  const shown = `${key}#${sel}`;
+  if (dayLen.shown === shown) return;
+  dayLen.shown = shown;
+  const c = dayLen.curve;
+  $('dayLenChart').innerHTML = dayLengthSvg(c, sel);
+  const max = Math.max(...c), min = Math.min(...c);
+  $('dayLenSub').textContent = `Valgt dag ${fmtDuration(c[sel - 1])} · lengst ${fmtDuration(max)} · kortest ${fmtDuration(min)}`;
 }
 
 // ---------- Dagsglider ----------
@@ -170,16 +221,16 @@ async function loadHorizon() {
   compute();
 }
 
-function setPosition(lat, lon, source) {
+function setPosition(lat, lon, source, name) {
   // Små GPS-hopp (< 30 m) gir samme horisont – unngå ny nedlasting.
   const hzReady = state.horizon || state.hzStatus.kind === 'busy';
   if (source === 'gps' && hzReady && distanceBetween(lat, lon, state.pos.lat, state.pos.lon) < 30) {
-    state.pos = { ...state.pos, source };
+    state.pos = { lat: state.pos.lat, lon: state.pos.lon, source };
     store.set('pos', state.pos);
     compute();
     return;
   }
-  state.pos = { lat, lon, source };
+  state.pos = name ? { lat, lon, source, name } : { lat, lon, source };
   store.set('pos', state.pos);
   loadHorizon();
 }
@@ -261,6 +312,104 @@ $('prevDay').addEventListener('click', () => shiftDay(-1));
 $('nextDay').addEventListener('click', () => shiftDay(1));
 $('todayBtn').addEventListener('click', () => { state.date = today(); state.minutes = nowMinutes(); compute(); });
 $('locateBtn').addEventListener('click', () => locate(true));
+$('seasonGo').addEventListener('click', () => {
+  if (!season) return;
+  const t = season.time;
+  state.date = new Date(t.getFullYear(), t.getMonth(), t.getDate());
+  state.minutes = Math.floor((t.getHours() * 60 + t.getMinutes()) / 5) * 5;
+  compute();
+});
+$('dayLenChart').addEventListener('click', (e) => {
+  const svg = e.currentTarget.querySelector('svg');
+  if (!svg) return;
+  const r = svg.getBoundingClientRect();
+  state.date = dateFromDayOfYear(state.date.getFullYear(), dayFromCurveX((e.clientX - r.left) / r.width, daysInYear(state.date.getFullYear())));
+  compute();
+});
+
+// ---------- Stedssøk ----------
+const placeUi = { panel: $('placePanel'), input: $('placeInput'), list: $('placeList'), note: $('placeNote') };
+let placeAbort = null, placeTimer = 0;
+function showPlaces(items, note = '') {
+  placeUi.list.innerHTML = '';
+  for (const p of items) {
+    const li = document.createElement('li');
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.innerHTML = '<span class="pl-name"></span><span class="pl-sub"></span>';
+    b.firstChild.textContent = p.name;
+    b.lastChild.textContent = p.region;
+    b.addEventListener('click', () => choosePlace(p));
+    li.append(b);
+    placeUi.list.append(li);
+  }
+  placeUi.note.textContent = note;
+  placeUi.note.hidden = !note;
+}
+function openPlaces(on) {
+  placeUi.panel.hidden = !on;
+  $('placeBtn').classList.toggle('on', on);
+  if (on) { placeUi.input.value = ''; showPlaces(CITIES.slice(0, 6), 'Skriv for å søke i byer og stedsnavn i Norge.'); placeUi.input.focus(); }
+  else { placeAbort?.abort(); clearTimeout(placeTimer); }
+}
+function choosePlace(p) {
+  openPlaces(false);
+  setPosition(p.lat, p.lon, 'sted', p.name);
+  mapView.center(p.lat, p.lon);
+}
+async function runPlaceSearch(q) {
+  const cities = searchCities(q);
+  showPlaces(cities, q.length < 2 ? '' : 'Søker i stedsnavn…');
+  if (q.length < 2) return;
+  placeAbort?.abort();
+  const ctrl = new AbortController(); placeAbort = ctrl;
+  try {
+    const names = await searchStedsnavn(q, { signal: ctrl.signal });
+    if (ctrl.signal.aborted) return;
+    const all = mergePlaces(cities, names);
+    showPlaces(all, all.length ? '' : 'Ingen treff.');
+  } catch (err) {
+    if (ctrl.signal.aborted || err?.name === 'AbortError') return;
+    showPlaces(cities, cities.length ? 'Stedsnavn fra Kartverket er ikke tilgjengelig akkurat nå. Viser bare byer.' : 'Ingen treff. Stedsnavn fra Kartverket er ikke tilgjengelig akkurat nå.');
+  }
+}
+$('placeBtn').addEventListener('click', () => openPlaces(placeUi.panel.hidden));
+placeUi.input.addEventListener('input', () => {
+  clearTimeout(placeTimer);
+  const q = placeUi.input.value.trim();
+  if (!q) { showPlaces(CITIES.slice(0, 6), 'Skriv for å søke i byer og stedsnavn i Norge.'); return; }
+  placeTimer = setTimeout(() => runPlaceSearch(q), 300);
+});
+placeUi.input.addEventListener('keydown', (e) => { if (e.key === 'Escape') openPlaces(false); });
+
+// ---------- Skins ----------
+function buildSkinMenu() {
+  const menu = $('skinMenu');
+  const current = skinOrDefault(store.get(SKIN_KEY, null));
+  menu.innerHTML = '';
+  for (const s of SKINS) {
+    const li = document.createElement('li');
+    li.setAttribute('role', 'none');
+    const b = document.createElement('button');
+    b.type = 'button'; b.setAttribute('role', 'menuitemradio');
+    b.setAttribute('aria-checked', String(s.id === current));
+    b.innerHTML = `<span class="skin-dot" style="background:${s.theme}"></span><span></span>`;
+    b.lastChild.textContent = s.name;
+    b.addEventListener('click', () => { store.set(SKIN_KEY, s.id); applySkin(s.id); buildSkinMenu(); toggleSkinMenu(false); });
+    li.append(b);
+    menu.append(li);
+  }
+}
+function toggleSkinMenu(on) {
+  $('skinMenu').hidden = !on;
+  $('skinBtn').setAttribute('aria-expanded', String(on));
+  if (on) $('skinMenu').querySelector('[aria-checked="true"]')?.focus();
+}
+$('skinBtn').addEventListener('click', (e) => { e.stopPropagation(); toggleSkinMenu($('skinMenu').hidden); });
+document.addEventListener('click', (e) => { if (!$('skinMenu').hidden && !e.target.closest('.skin-wrap')) toggleSkinMenu(false); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('skinMenu').hidden) { toggleSkinMenu(false); $('skinBtn').focus(); } });
+applySkin(skinOrDefault(store.get(SKIN_KEY, null)));
+buildSkinMenu();
 $('landmarkBtn').addEventListener('click', () => setPickLandmark(!state.pickLandmark));
 
 // Kalibrering
@@ -297,7 +446,9 @@ $('version').textContent = `v${VERSION}`;
 $('versionTop').textContent = `v${VERSION}`;
 mapView.center(state.pos.lat, state.pos.lon);
 loadHorizon();
-locate(true);
+// Et punkt du har valgt selv (i kartet eller med søk) blir stående. GPS brukes ved oppstart bare
+// når du ikke har valgt noe selv; siktet i kartet henter posisjonen når du vil.
+if (state.pos.source === 'gps' || state.pos.source === 'standard') locate(true);
 
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
   navigator.serviceWorker.register('sw.js').catch(() => {});
